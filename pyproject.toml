@@ -9,10 +9,21 @@ build-backend = "hatchling.build"
 [tool.hatch.metadata]
 allow-direct-references = true
 
+# The wheel holds `aiperf` and the `agentx` command's module under the AgentX
+# distribution name, so a source or git install is the distribution PyPI ships.
+[tool.hatch.build]
+artifacts = ["src/aiperf/_build_info.py"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aiperf"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/agentx_cli.py" = "agentx_cli.py"
+
 [project]
-name = "aiperf"
-version = "0.13.0"
-description = "AIPerf is a package for performance testing of AI models"
+name = "agentx-harness"
+version = "1.0.14.post1"
+description = "SemiAnalysis AgentX inference benchmark harness, built on AIPerf"
 readme = "README.md"
 license = {text = "Apache-2.0"}
 license-files = ["LICENSE", "ATTRIBUTIONS.md"]
@@ -31,7 +42,8 @@ dependencies = [
   # (apache/arrow#47195). Excluded on win_arm64 so the base install works there;
   # HF-backed --public-dataset is gated on that platform, but synthetic /
   # --input-file datasets (incl. SPEED-Bench) don't need it.
-  "datasets>=3.0; platform_system != 'Windows' or platform_machine != 'ARM64'",
+  # 4.7 reads the public AgentX corpora's heterogeneous JSON.
+  "datasets>=4.7.0; platform_system != 'Windows' or platform_machine != 'ARM64'",
   "huggingface-hub>=0.34.0,<2.0",
   "jinja2~=3.1.5", # NOTE: Versions prior to 3.1.5 have vuln exploits
   "jmespath>=1.0.1,<2",
@@ -78,6 +90,11 @@ dependencies = [
 # CLI Entrypoints
 [project.scripts]
 aiperf = "aiperf.cli:app"
+agentx = "agentx_cli:main"
+
+[project.urls]
+Homepage = "https://github.com/SemiAnalysisAI/agentx-harness"
+Source = "https://github.com/recogni/agentx-harness"
 
 # Plugin entry point definition to discover plugins at runtime
 [project.entry-points."aiperf.plugins"]
@@ -115,7 +132,7 @@ test = [
   "trustme>=1.0.0; platform_system != 'Windows' or platform_machine != 'ARM64'",
 ]
 dev = [
-  "aiperf[mlflow,otel,test,wandb]",
+  "agentx-harness[mlflow,otel,test,wandb]",
   "black>=25.1.0",
   "pre-commit>=4.2.0",
   "ruff>=0.14.0,<0.15.0",
@@ -127,7 +144,7 @@ botorch = [
   "torch>=2.0",
 ]
 optuna = [
-  "aiperf[botorch]",
+  "agentx-harness[botorch]",
 ]
 accuracy = [
     # latex2sympy2-extended is co-resolved with lighteval (which pins
