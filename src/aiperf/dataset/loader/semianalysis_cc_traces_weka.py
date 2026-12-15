@@ -113,9 +113,21 @@ class SemiAnalysisCCTracesWekaLoader(BaseHFDatasetLoader):
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(None, self._validate_rows, ds)
 
+    def _session_cut(self) -> tuple[int | None, int | None]:
+        """`(max_session_context_tokens, max_osl)` of the run's dataset."""
+        dataset = self.run.cfg.get_default_dataset()
+        synthesis = getattr(dataset, "synthesis", None)
+        return (
+            getattr(dataset, "max_session_context_tokens", None),
+            getattr(synthesis, "max_osl", None) if synthesis else None,
+        )
+
     def _load_all_traces(self, ds: Any, total_rows: int) -> dict[str, list[WekaTrace]]:
         """Validate every HF row when no filter-then-cap constraints apply."""
+        from aiperf.dataset.loader.weka_trace import _cut_session_to_context
+
         self.info(f"Loading all {total_rows} traces")
+        max_session, max_osl = self._session_cut()
         out: dict[str, list[WekaTrace]] = {}
         for i, row in enumerate(ds):
             try:
@@ -125,6 +137,10 @@ class SemiAnalysisCCTracesWekaLoader(BaseHFDatasetLoader):
                     f"Row {i} of {self.hf_dataset_name} failed WekaTrace "
                     f"validation: {e}"
                 ) from e
+            if max_session is not None:
+                trace = _cut_session_to_context(trace, max_session, max_osl)
+                if trace is None:
+                    continue
             if trace.id in out:
                 raise DatasetLoaderError(
                     f"Duplicate trace id '{trace.id}' at row {i} of "
@@ -145,7 +161,10 @@ class SemiAnalysisCCTracesWekaLoader(BaseHFDatasetLoader):
             filter_then_cap,
             log_selection_summary,
         )
-        from aiperf.dataset.loader.weka_trace import _trace_peak_context_length
+        from aiperf.dataset.loader.weka_trace import (
+            _cut_session_to_context,
+            _trace_peak_context_length,
+        )
 
         total_rows = len(ds)
         dataset = self.run.cfg.get_default_dataset()
@@ -161,6 +180,7 @@ class SemiAnalysisCCTracesWekaLoader(BaseHFDatasetLoader):
         max_ctx = getattr(dataset, "max_context_length", None)
         synthesis = getattr(dataset, "synthesis", None)
         max_osl = getattr(synthesis, "max_osl", None) if synthesis else None
+        max_session, _ = self._session_cut()
 
         def _candidates() -> Any:
             for i, row in enumerate(ds):
@@ -171,6 +191,12 @@ class SemiAnalysisCCTracesWekaLoader(BaseHFDatasetLoader):
                         f"Row {i} of {self.hf_dataset_name} failed WekaTrace "
                         f"validation: {e}"
                     ) from e
+                # The selection sees cut sessions, so a session cut to fit is
+                # kept rather than dropped by --max-context-length.
+                if max_session is not None:
+                    trace = _cut_session_to_context(trace, max_session, max_osl)
+                    if trace is None:
+                        continue
                 peak = _trace_peak_context_length(trace, max_osl=max_osl)
                 yield (i, trace), peak
 

@@ -75,6 +75,9 @@ def make_weka_run(
     ignore_trace_delays: bool = False,
     use_think_time_only: bool = False,
     inter_turn_delay_cap_seconds: float | None = None,
+    user_input_delay_cap_seconds: float | None = None,
+    tool_result_delay_cap_seconds: float | None = None,
+    max_session_context_tokens: int | None = None,
     trace_idle_gap_cap_seconds: float | None = None,
     fixed_schedule_start_offset: int | None = None,
     fixed_schedule_end_offset: int | None = None,
@@ -125,6 +128,12 @@ def make_weka_run(
         dataset["use_think_time_only"] = use_think_time_only
     if inter_turn_delay_cap_seconds is not None:
         dataset["inter_turn_delay_cap_seconds"] = inter_turn_delay_cap_seconds
+    if user_input_delay_cap_seconds is not None:
+        dataset["user_input_delay_cap_seconds"] = user_input_delay_cap_seconds
+    if tool_result_delay_cap_seconds is not None:
+        dataset["tool_result_delay_cap_seconds"] = tool_result_delay_cap_seconds
+    if max_session_context_tokens is not None:
+        dataset["max_session_context_tokens"] = max_session_context_tokens
     if trace_idle_gap_cap_seconds is not None:
         dataset["trace_idle_gap_cap_seconds"] = trace_idle_gap_cap_seconds
 

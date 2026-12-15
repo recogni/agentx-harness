@@ -238,6 +238,82 @@ def _trace_peak_context_length(trace: WekaTrace, max_osl: int | None = None) -> 
     return peak
 
 
+def _cut_session_to_context(
+    trace: WekaTrace, max_tokens: int, max_osl: int | None = None
+) -> WekaTrace | None:
+    """`trace` ended before its first parent request whose context exceeds `max_tokens`.
+
+    A request's context is its input plus the output it asks for, as
+    :func:`_trace_peak_context_length` counts it: parent requests honor
+    `max_osl`, subagent requests do not. Each subagent spawned before the cut
+    keeps its requests up to its own first request over the budget and is
+    dropped when that is its first; a subagent spawned after the cut is dropped.
+    Returns `trace` itself when nothing is cut, and `None` when no parent
+    request fits.
+    """
+    kept: list[Any] = []
+    for req in trace.requests:
+        if isinstance(req, WekaSubagentEntry):
+            inner = []
+            for child_req in req.requests:
+                if (
+                    child_req.input_length
+                    + _peak_output_tokens(child_req.output_length, max_osl=None)
+                    > max_tokens
+                ):
+                    break
+                inner.append(child_req)
+            if len(inner) == len(req.requests):
+                kept.append(req)
+            elif inner:
+                kept.append(req.model_copy(update={"requests": inner}))
+            continue
+        if (
+            req.input_length + _peak_output_tokens(req.output_length, max_osl=max_osl)
+            > max_tokens
+        ):
+            break
+        kept.append(req)
+    if not any(
+        isinstance(req, WekaNormalRequest | WekaStreamingRequest) for req in kept
+    ):
+        return None
+    if len(kept) == len(trace.requests) and all(
+        a is b for a, b in zip(kept, trace.requests, strict=True)
+    ):
+        return trace
+    return trace.model_copy(update={"requests": kept})
+
+
+def _cut_sessions_to_context(
+    data: dict[str, list[WekaTrace]], max_tokens: int, max_osl: int | None
+) -> dict[str, list[WekaTrace]]:
+    """`data` with every trace cut by :func:`_cut_session_to_context`.
+
+    A trace that keeps no parent request is dropped. Logs how many traces were
+    cut and dropped.
+    """
+    out: dict[str, list[WekaTrace]] = {}
+    cut = dropped = 0
+    for trace_id, wekas in data.items():
+        kept = []
+        for trace in wekas:
+            session = _cut_session_to_context(trace, max_tokens, max_osl)
+            if session is None:
+                dropped += 1
+                continue
+            cut += session is not trace
+            kept.append(session)
+        if kept:
+            out[trace_id] = kept
+    if cut or dropped:
+        _logger.info(
+            f"Cut {cut:,} session(s) at --max-session-context-tokens={max_tokens} "
+            f"and dropped {dropped:,} whose first request exceeds it"
+        )
+    return out
+
+
 def _clamp_delay_ms(delay_ms: float, cap_seconds: float | None) -> float | None:
     """Clamp a delay to at most cap_seconds * 1000 ms.
 
@@ -770,6 +846,15 @@ class WekaTraceLoader(HashIdsPromptSynthesisMixin, BaseFileLoader):
         self._inter_turn_delay_cap_seconds = getattr(
             dataset, "inter_turn_delay_cap_seconds", None
         )
+        self._user_input_delay_cap_seconds = getattr(
+            dataset, "user_input_delay_cap_seconds", None
+        )
+        self._tool_result_delay_cap_seconds = getattr(
+            dataset, "tool_result_delay_cap_seconds", None
+        )
+        self._max_session_context_tokens = getattr(
+            dataset, "max_session_context_tokens", None
+        )
 
         # Fixed-schedule timestamp window lives on FixedSchedulePhase entries
         # (start_offset/end_offset, milliseconds). Read the first phase that
@@ -818,7 +903,9 @@ class WekaTraceLoader(HashIdsPromptSynthesisMixin, BaseFileLoader):
         # precedence is honored without changing the callback signature.
         self._block_size = self._user_block_size_override or 64
         self._delay_cap_tracker = DelayCapTracker(
-            cap_seconds=self._inter_turn_delay_cap_seconds
+            cap_seconds=self._inter_turn_delay_cap_seconds,
+            user_input_cap_seconds=self._user_input_delay_cap_seconds,
+            tool_result_cap_seconds=self._tool_result_delay_cap_seconds,
         )
         self._tool_shaped_messages = Environment.DATASET.WEKA_TOOL_SHAPED_MESSAGES
 
@@ -1410,6 +1497,14 @@ class WekaTraceLoader(HashIdsPromptSynthesisMixin, BaseFileLoader):
         """
         self._delay_cap_tracker.reset()
 
+        # Cut sessions before the peak-context selection below, so it sees the
+        # cut traces. HF-backed loaders cut before their own selection; cutting
+        # a cut trace again changes nothing.
+        if self._max_session_context_tokens is not None:
+            data = _cut_sessions_to_context(
+                data, self._max_session_context_tokens, self._max_osl
+            )
+
         # Track subagents whose branch was dropped during the second pass;
         # their child conversations must also be pruned.
         dropped_per_trace: dict[str, set[int]] = {}
@@ -1454,6 +1549,12 @@ class WekaTraceLoader(HashIdsPromptSynthesisMixin, BaseFileLoader):
         think_time_only = self._use_think_time_only
         cap_seconds = self._inter_turn_delay_cap_seconds
         self._delay_cap_tracker.cap_seconds = cap_seconds
+        self._delay_cap_tracker.user_input_cap_seconds = (
+            self._user_input_delay_cap_seconds
+        )
+        self._delay_cap_tracker.tool_result_cap_seconds = (
+            self._tool_result_delay_cap_seconds
+        )
 
         _t0 = _time.monotonic()
         _t1 = _time.monotonic()
@@ -1661,7 +1762,7 @@ class WekaTraceLoader(HashIdsPromptSynthesisMixin, BaseFileLoader):
                         t_ms - prev_req.t * 1000.0, prev_req.api_time
                     )
                 if delay_ms is not None:
-                    delay_ms = self._delay_cap_tracker.clamp(delay_ms)
+                    delay_ms = self._delay_cap_tracker.clamp(delay_ms, input_kind)
                     # Floor at 0: a negative inter-turn delay (corrupt
                     # think_time, or a non-monotonic timestamp gap) would tell
                     # the load generator to dispatch a request in the past.
@@ -1969,7 +2070,9 @@ class WekaTraceLoader(HashIdsPromptSynthesisMixin, BaseFileLoader):
                         t_ms - prev_creq.t * 1000.0, prev_creq.api_time
                     )
                 if child_delay_ms is not None:
-                    child_delay_ms = self._delay_cap_tracker.clamp(child_delay_ms)
+                    child_delay_ms = self._delay_cap_tracker.clamp(
+                        child_delay_ms, input_kind
+                    )
                 child_delta = child_recon.turn_delta()
                 theoretical_hit_blocks, theoretical_total_blocks = child_metric_values[
                     (cp.session_id, k)
@@ -2068,6 +2171,7 @@ class WekaTraceLoader(HashIdsPromptSynthesisMixin, BaseFileLoader):
                 k=k,
                 req=req,
                 think_time_only=think_time_only,
+                input_kind=input_kind,
             )
             delta = recon.turn_delta()
             hit_blocks, total_blocks = metric_values[(fp.session_id, k)]
@@ -2110,11 +2214,12 @@ class WekaTraceLoader(HashIdsPromptSynthesisMixin, BaseFileLoader):
         k: int,
         req: _NormalRequestT,
         think_time_only: bool,
+        input_kind: TurnInputKind | None = None,
     ) -> tuple[float, float | None]:
         """(timestamp_ms, clamped delay_ms) for one flat-chain turn.
 
         Uses raw per-chain deltas while honoring ``--use-think-time-only``
-        and the inter-turn delay cap.
+        and the delay caps for a turn of `input_kind`.
         """
         t_ms = req.t * 1000.0
         if k == 0:
@@ -2127,7 +2232,7 @@ class WekaTraceLoader(HashIdsPromptSynthesisMixin, BaseFileLoader):
                 t_ms - prev_freq.t * 1000.0, prev_freq.api_time
             )
         if delay_ms is not None:
-            delay_ms = self._delay_cap_tracker.clamp(delay_ms)
+            delay_ms = self._delay_cap_tracker.clamp(delay_ms, input_kind)
         return t_ms, delay_ms
 
     def _build_parallel_reconstruction_tasks(
@@ -2238,6 +2343,8 @@ class WekaTraceLoader(HashIdsPromptSynthesisMixin, BaseFileLoader):
                     model_map=model_map_per_trace.get(plan.trace_id, {}),
                     tool_shaped_messages=self._tool_shaped_messages,
                     block_size=plan.block_size,
+                    user_input_cap_seconds=self._user_input_delay_cap_seconds,
+                    tool_result_cap_seconds=self._tool_result_delay_cap_seconds,
                 )
             )
         return tasks

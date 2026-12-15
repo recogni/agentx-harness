@@ -524,6 +524,72 @@ def test_inter_turn_delay_cap_shipped_scenario_forbids_value() -> None:
     assert "inter-turn-delay-cap-seconds" in str(exc.value)
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "reason"),
+    [
+        param(
+            "user_input_delay_cap_seconds",
+            30.0,
+            "user_input_delay_cap",
+            id="user-input",
+        ),
+        param(
+            "tool_result_delay_cap_seconds",
+            60.0,
+            "tool_result_delay_cap",
+            id="tool-result",
+        ),
+        param(
+            "max_session_context_tokens",
+            65536,
+            "max_session_context_tokens",
+            id="session-cut",
+        ),
+    ],
+)
+@pytest.mark.parametrize("scenario", ["inferencex-agentx-mvp", "agentx"])
+def test_workload_tuning_runs_but_invalidates_the_submission(
+    scenario: str, field: str, value: object, reason: str
+) -> None:
+    run = _build_run(
+        scenario=scenario,
+        streaming=True,
+        extra={"ignore_eos": True},
+        dataset={
+            "name": "main",
+            "type": "public",
+            "dataset": _WEKA_LOADER,
+            field: value,
+        },
+    )
+    outcome = apply_scenario(run)
+    assert outcome.violations == []
+    assert outcome.submission_valid is False
+    assert outcome.submission_invalid_reasons == [reason]
+
+
+def test_workload_tuning_reasons_follow_unsafe_override() -> None:
+    run = _build_run(
+        unsafe_override=True,
+        streaming=False,
+        extra={"ignore_eos": True},
+        dataset={
+            "name": "main",
+            "type": "public",
+            "dataset": _WEKA_LOADER,
+            "tool_result_delay_cap_seconds": 60.0,
+            "max_session_context_tokens": 65536,
+        },
+    )
+    outcome = apply_scenario(run)
+    assert outcome.violations
+    assert outcome.submission_invalid_reasons == [
+        "unsafe_override",
+        "tool_result_delay_cap",
+        "max_session_context_tokens",
+    ]
+
+
 def _register_inter_turn_cap_scenario(
     monkeypatch: pytest.MonkeyPatch, cap: float
 ) -> str:

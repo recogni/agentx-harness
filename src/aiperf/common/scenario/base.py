@@ -183,7 +183,7 @@ class ScenarioOutcome(AIPerfBaseModel):
     ``run.resolved.scenario_outcome``. ``submission_valid`` is ``None`` when no
     scenario is set, ``True`` when all invariants are satisfied (after
     auto-fills), and ``False`` under ``--unsafe-override`` when violations were
-    downgraded to warnings.
+    downgraded to warnings, or when a dataset field tunes the replayed workload.
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -207,7 +207,8 @@ class ScenarioOutcome(AIPerfBaseModel):
     submission_valid: bool | None = Field(
         default=None,
         description="True when the scenario lock is satisfied, False under "
-        "--unsafe-override with violations, None when no scenario is set.",
+        "--unsafe-override with violations or when a dataset field tunes the "
+        "replayed workload, None when no scenario is set.",
     )
     submission_invalid_reasons: list[str] = Field(
         default_factory=list,

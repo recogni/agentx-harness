@@ -410,6 +410,46 @@ class FileDataset(SystemPromptMixin):
         ),
     ]
 
+    user_input_delay_cap_seconds: Annotated[
+        float | None,
+        Field(
+            default=None,
+            ge=0.0,
+            description="Clamp the replay delay before each turn whose new input "
+            "is a user's message, the user's think time, to at most this many "
+            "seconds; `None` leaves it uncapped. Honored by the Weka trace "
+            "loaders, which classify each turn's input, on top of "
+            "`inter_turn_delay_cap_seconds`.",
+        ),
+    ]
+
+    tool_result_delay_cap_seconds: Annotated[
+        float | None,
+        Field(
+            default=None,
+            ge=0.0,
+            description="Clamp the replay delay before each turn whose new input "
+            "is a tool result, the tool call's run time, to at most this many "
+            "seconds; `None` leaves it uncapped. Honored by the Weka trace "
+            "loaders, on top of `inter_turn_delay_cap_seconds`.",
+        ),
+    ]
+
+    max_session_context_tokens: Annotated[
+        int | None,
+        Field(
+            default=None,
+            gt=0,
+            description="End each replayed session before its first request whose "
+            "input plus output tokens exceed this many, so no session outgrows "
+            "the server's KV cache. Subagent chains are cut the same way, and a "
+            "subagent spawned after its parent's cut is dropped. `None` keeps "
+            "whole sessions. Honored by the Weka trace loaders. Unlike "
+            "`max_context_length`, which drops whole traces, it keeps the "
+            "start of every trace.",
+        ),
+    ]
+
     max_idle_gap_cap_seconds: Annotated[
         float | None,
         Field(
@@ -882,6 +922,46 @@ class PublicDataset(SystemPromptMixin):
             "seconds for HF-backed Weka trace replay (mirror of "
             "``FileDataset.inter_turn_delay_cap_seconds``). ``None`` disables "
             "the cap.",
+        ),
+    ]
+
+    user_input_delay_cap_seconds: Annotated[
+        float | None,
+        Field(
+            default=None,
+            ge=0.0,
+            description="Clamp the replay delay before each turn whose new input "
+            "is a user's message, the user's think time, to at most this many "
+            "seconds; `None` leaves it uncapped. Honored by the Weka trace "
+            "loaders, which classify each turn's input, on top of "
+            "`inter_turn_delay_cap_seconds`.",
+        ),
+    ]
+
+    tool_result_delay_cap_seconds: Annotated[
+        float | None,
+        Field(
+            default=None,
+            ge=0.0,
+            description="Clamp the replay delay before each turn whose new input "
+            "is a tool result, the tool call's run time, to at most this many "
+            "seconds; `None` leaves it uncapped. Honored by the Weka trace "
+            "loaders, on top of `inter_turn_delay_cap_seconds`.",
+        ),
+    ]
+
+    max_session_context_tokens: Annotated[
+        int | None,
+        Field(
+            default=None,
+            gt=0,
+            description="End each replayed session before its first request whose "
+            "input plus output tokens exceed this many, so no session outgrows "
+            "the server's KV cache. Subagent chains are cut the same way, and a "
+            "subagent spawned after its parent's cut is dropped. `None` keeps "
+            "whole sessions. Honored by the Weka trace loaders. Unlike "
+            "`max_context_length`, which drops whole traces, it keeps the "
+            "start of every trace.",
         ),
     ]
 

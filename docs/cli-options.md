@@ -625,6 +625,21 @@ Multiplier for scaling all turn delays within conversations. Applied after mean/
 Clamp per-turn replay delays to at most this many seconds; ``None`` disables the cap. Honored by the DAG JSONL loader and the baseten_trace loader's closed-loop think-times; the clamp count is reported at end of load. Maps to FileDataset ``inter_turn_delay_cap_seconds``.
 <br/>_Constraints: ≥ 0.0_
 
+#### `--user-input-delay-cap-seconds` `<float>`
+
+Clamp the replay delay before each turn whose new input is a user's message, the user's think time, to at most this many seconds; `None` leaves it uncapped. Honored by the Weka trace loaders, on top of `--inter-turn-delay-cap-seconds`. Maps to FileDataset `user_input_delay_cap_seconds`.
+<br/>_Constraints: ≥ 0.0_
+
+#### `--tool-result-delay-cap-seconds` `<float>`
+
+Clamp the replay delay before each turn whose new input is a tool result, the tool call's run time, to at most this many seconds; `None` leaves it uncapped. Honored by the Weka trace loaders, on top of `--inter-turn-delay-cap-seconds`. Maps to FileDataset `tool_result_delay_cap_seconds`.
+<br/>_Constraints: ≥ 0.0_
+
+#### `--max-session-context-tokens` `<int>`
+
+End each replayed session before its first request whose input plus output tokens exceed this many, so no session outgrows the server's KV cache; subagent chains are cut the same way. Honored by the Weka trace loaders. Maps to FileDataset `max_session_context_tokens`.
+<br/>_Constraints: > 0_
+
 #### `--max-idle-gap-cap-seconds` `<float>`
 
 Collapse idle gaps between consecutive requests (across all sessions) to at most this many seconds, so a sparse or session-sampled trace does not replay dead air; ``None`` disables the cap. The cap is in replay wall-clock seconds, applied after --replay-speedup compression, so it bounds actual benchmark idle time regardless of speedup. Only supported by the baseten_trace loader. Maps to FileDataset ``max_idle_gap_cap_seconds``.
@@ -2187,6 +2202,21 @@ Multiplier for scaling all turn delays within conversations. Applied after mean/
 
 Clamp per-turn replay delays to at most this many seconds; ``None`` disables the cap. Honored by the DAG JSONL loader and the baseten_trace loader's closed-loop think-times; the clamp count is reported at end of load. Maps to FileDataset ``inter_turn_delay_cap_seconds``.
 <br/>_Constraints: ≥ 0.0_
+
+#### `--user-input-delay-cap-seconds` `<float>`
+
+Clamp the replay delay before each turn whose new input is a user's message, the user's think time, to at most this many seconds; `None` leaves it uncapped. Honored by the Weka trace loaders, on top of `--inter-turn-delay-cap-seconds`. Maps to FileDataset `user_input_delay_cap_seconds`.
+<br/>_Constraints: ≥ 0.0_
+
+#### `--tool-result-delay-cap-seconds` `<float>`
+
+Clamp the replay delay before each turn whose new input is a tool result, the tool call's run time, to at most this many seconds; `None` leaves it uncapped. Honored by the Weka trace loaders, on top of `--inter-turn-delay-cap-seconds`. Maps to FileDataset `tool_result_delay_cap_seconds`.
+<br/>_Constraints: ≥ 0.0_
+
+#### `--max-session-context-tokens` `<int>`
+
+End each replayed session before its first request whose input plus output tokens exceed this many, so no session outgrows the server's KV cache; subagent chains are cut the same way. Honored by the Weka trace loaders. Maps to FileDataset `max_session_context_tokens`.
+<br/>_Constraints: > 0_
 
 #### `--max-idle-gap-cap-seconds` `<float>`
 

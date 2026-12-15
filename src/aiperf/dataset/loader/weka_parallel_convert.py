@@ -253,6 +253,8 @@ class _WekaTraceTask:
     model_map: dict[str, str]
     block_size: int
     tool_shaped_messages: bool = False
+    user_input_cap_seconds: float | None = None
+    tool_result_cap_seconds: float | None = None
 
 
 @dataclass(slots=True)
@@ -377,7 +379,11 @@ def _process_task(task: _WekaTraceTask) -> _WekaProcessTaskResult:
     state = _worker_state
     bs = task.block_size
     cap_seconds = task.cap_seconds
-    delay_tracker = DelayCapTracker(cap_seconds=cap_seconds)
+    delay_tracker = DelayCapTracker(
+        cap_seconds=cap_seconds,
+        user_input_cap_seconds=task.user_input_cap_seconds,
+        tool_result_cap_seconds=task.tool_result_cap_seconds,
+    )
 
     parent = task.parent
     parent_decode, parent_partial, parent_decode_text = _make_scope_helpers(
@@ -436,7 +442,7 @@ def _process_task(task: _WekaTraceTask) -> _WekaProcessTaskResult:
                 t_ms - prev_req["t"] * 1000.0, prev_req.get("api_time")
             )
         if delay_ms is not None:
-            delay_ms = delay_tracker.clamp(delay_ms)
+            delay_ms = delay_tracker.clamp(delay_ms, req.get("input_kind"))
             # Floor at 0, mirroring the serial parent loop in
             # weka_trace._reconstruct_serial: a negative inter-turn delay (corrupt
             # think_time, or a non-monotonic main-chain timestamp gap) would tell
@@ -669,7 +675,9 @@ def _process_task(task: _WekaTraceTask) -> _WekaProcessTaskResult:
                     t_ms - prev_creq["t"] * 1000.0, prev_creq.get("api_time")
                 )
             if child_delay_ms is not None:
-                child_delay_ms = delay_tracker.clamp(child_delay_ms)
+                child_delay_ms = delay_tracker.clamp(
+                    child_delay_ms, creq.get("input_kind")
+                )
 
             child_delta = child_recon.turn_delta()
             theoretical_hit_blocks = creq["theoretical_hit_blocks"]

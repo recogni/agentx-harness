@@ -122,6 +122,47 @@ class TestInterTurnDelayCapRouting:
         assert ds.inter_turn_delay_cap_seconds == 60.0
 
 
+class TestInputKindDelayCapAndSessionCutRouting:
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            param("user_input_delay_cap_seconds", 30.0, id="user-input-cap"),
+            param("tool_result_delay_cap_seconds", 120.0, id="tool-result-cap"),
+            param("max_session_context_tokens", 65536, id="session-cut"),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "cli_factory_id",
+        [param("file", id="file"), param("public", id="public_weka_hf")],
+    )
+    def test_routes_onto_trace_datasets(
+        self, trace_jsonl: Path, cli_factory_id: str, field: str, value: object
+    ) -> None:
+        def _cli() -> CLIConfig:
+            return (
+                _file_cli(trace_jsonl, **{field: value})
+                if cli_factory_id == "file"
+                else _public_cli(**{field: value})
+            )
+
+        assert build_dataset(_cli()).get(field) == value
+        ds = convert_cli_to_aiperf(_cli()).benchmark.datasets[0]
+        assert getattr(ds, field) == value
+
+    @pytest.mark.parametrize(
+        "field",
+        [
+            "user_input_delay_cap_seconds",
+            "tool_result_delay_cap_seconds",
+            "max_session_context_tokens",
+        ],
+    )
+    def test_unset_by_default(self, trace_jsonl: Path, field: str) -> None:
+        assert field not in build_dataset(_file_cli(trace_jsonl))
+        ds = convert_cli_to_aiperf(_file_cli(trace_jsonl)).benchmark.datasets[0]
+        assert getattr(ds, field) is None
+
+
 class TestTraceDelayFlagRouting:
     """The trace-delay flags route onto both file and public datasets rather than being dropped by build_dataset."""
 

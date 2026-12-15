@@ -834,6 +834,15 @@ def _settings_payload_from_run(run: BenchmarkRun) -> dict[str, object]:
         "inter_turn_delay_cap_seconds": getattr(
             dataset, "inter_turn_delay_cap_seconds", None
         ),
+        "user_input_delay_cap_seconds": getattr(
+            dataset, "user_input_delay_cap_seconds", None
+        ),
+        "tool_result_delay_cap_seconds": getattr(
+            dataset, "tool_result_delay_cap_seconds", None
+        ),
+        "max_session_context_tokens": getattr(
+            dataset, "max_session_context_tokens", None
+        ),
         "trace_idle_gap_cap_seconds": getattr(
             dataset, "trace_idle_gap_cap_seconds", None
         ),

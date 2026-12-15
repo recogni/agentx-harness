@@ -108,6 +108,15 @@ def apply_scenario(run: BenchmarkRun) -> ScenarioOutcome:
     if violations and not unsafe:
         raise ScenarioLockError(violations)
 
+    tuned = _workload_tuning_reasons(run)
+    if tuned:
+        _logger.warning(
+            "Workload tuned (%s): the run replays a changed workload and is not "
+            "a valid %s submission",
+            ", ".join(tuned),
+            spec.name,
+        )
+
     if violations and unsafe:
         for v in violations:
             _logger.warning("Scenario violation (override active): %s", v)
@@ -116,7 +125,7 @@ def apply_scenario(run: BenchmarkRun) -> ScenarioOutcome:
             applied_locks=applied,
             violations=violations,
             submission_valid=False,
-            submission_invalid_reasons=["unsafe_override"],
+            submission_invalid_reasons=["unsafe_override", *tuned],
         )
         run.resolved.scenario_outcome = outcome
         return outcome
@@ -125,10 +134,30 @@ def apply_scenario(run: BenchmarkRun) -> ScenarioOutcome:
         scenario_name=spec.name,
         applied_locks=applied,
         violations=[],
-        submission_valid=True,
+        submission_valid=not tuned,
+        submission_invalid_reasons=tuned,
     )
     run.resolved.scenario_outcome = outcome
     return outcome
+
+
+# Dataset fields that change the replayed workload, with the reason each gives for an
+# invalid submission. The run proceeds; only its submission is invalid.
+_WORKLOAD_TUNING_FIELDS: dict[str, str] = {
+    "user_input_delay_cap_seconds": "user_input_delay_cap",
+    "tool_result_delay_cap_seconds": "tool_result_delay_cap",
+    "max_session_context_tokens": "max_session_context_tokens",
+}
+
+
+def _workload_tuning_reasons(run: BenchmarkRun) -> list[str]:
+    """The reasons of the workload-tuning fields set on the run's dataset, in field order."""
+    dataset = run.cfg.get_default_dataset()
+    return [
+        reason
+        for field, reason in _WORKLOAD_TUNING_FIELDS.items()
+        if getattr(dataset, field, None) is not None
+    ]
 
 
 def _non_overridable_violations(

@@ -135,6 +135,11 @@ _ROUTED_OUTSIDE_SECTIONS: frozenset[str] = frozenset(
         "unsafe_override",
         # inter-turn delay cap, carried onto trace datasets by build_dataset
         "inter_turn_delay_cap_seconds",
+        # per-input-kind delay caps and the session cut, carried onto trace
+        # datasets by build_dataset
+        "user_input_delay_cap_seconds",
+        "tool_result_delay_cap_seconds",
+        "max_session_context_tokens",
         # verbatim system prompt, carried onto the dataset by
         # _VERBATIM_DATASET_FIELDS (added on main by #1268)
         "system_prompt",
@@ -257,6 +262,9 @@ DATASET_FIELDS_OUTSIDE_INPUT: frozenset[str] = frozenset(
         "force_min_tokens",
         "inter_turn_delay_cap_seconds",
         "max_idle_gap_cap_seconds",
+        "max_session_context_tokens",
+        "tool_result_delay_cap_seconds",
+        "user_input_delay_cap_seconds",
         "omit_kv_hints",
         "open_loop_replay",
         "open_loop_strict",

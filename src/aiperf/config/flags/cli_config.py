@@ -1000,6 +1000,57 @@ class CLIConfig(BaseConfig):
         ),
     ] = None
 
+    user_input_delay_cap_seconds: Annotated[
+        float | None,
+        Field(
+            default=None,
+            ge=0.0,
+            description="Clamp the replay delay before each turn whose new input "
+            "is a user's message, the user's think time, to at most this many "
+            "seconds; `None` leaves it uncapped. Honored by the Weka trace "
+            "loaders, on top of `--inter-turn-delay-cap-seconds`. Maps to "
+            "FileDataset `user_input_delay_cap_seconds`.",
+        ),
+        CLIParameter(
+            name=("--user-input-delay-cap-seconds",),
+            group=Groups.CONVERSATION_INPUT,
+        ),
+    ] = None
+
+    tool_result_delay_cap_seconds: Annotated[
+        float | None,
+        Field(
+            default=None,
+            ge=0.0,
+            description="Clamp the replay delay before each turn whose new input "
+            "is a tool result, the tool call's run time, to at most this many "
+            "seconds; `None` leaves it uncapped. Honored by the Weka trace "
+            "loaders, on top of `--inter-turn-delay-cap-seconds`. Maps to "
+            "FileDataset `tool_result_delay_cap_seconds`.",
+        ),
+        CLIParameter(
+            name=("--tool-result-delay-cap-seconds",),
+            group=Groups.CONVERSATION_INPUT,
+        ),
+    ] = None
+
+    max_session_context_tokens: Annotated[
+        int | None,
+        Field(
+            default=None,
+            gt=0,
+            description="End each replayed session before its first request whose "
+            "input plus output tokens exceed this many, so no session outgrows "
+            "the server's KV cache; subagent chains are cut the same way. "
+            "Honored by the Weka trace loaders. Maps to FileDataset "
+            "`max_session_context_tokens`.",
+        ),
+        CLIParameter(
+            name=("--max-session-context-tokens",),
+            group=Groups.CONVERSATION_INPUT,
+        ),
+    ] = None
+
     max_idle_gap_cap_seconds: Annotated[
         float | None,
         Field(

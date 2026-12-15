@@ -1149,6 +1149,13 @@ def _apply_trace_delay_flags(d: dict[str, Any], cli: CLIConfig) -> None:
         d["use_think_time_only"] = cli.use_think_time_only
     if "trace_idle_gap_cap_seconds" in s and cli.trace_idle_gap_cap_seconds is not None:
         d["trace_idle_gap_cap_seconds"] = cli.trace_idle_gap_cap_seconds
+    for field in (
+        "user_input_delay_cap_seconds",
+        "tool_result_delay_cap_seconds",
+        "max_session_context_tokens",
+    ):
+        if field in s and getattr(cli, field) is not None:
+            d[field] = getattr(cli, field)
 
 
 def _is_weka_dataset(d: dict[str, Any]) -> bool:
