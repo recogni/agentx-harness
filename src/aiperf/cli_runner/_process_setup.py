@@ -32,6 +32,10 @@ def _configure_multiprocessing_start_method(using_dashboard: bool) -> None:
       2. Create log_queue before any UI initialization
       3. Set FD_CLOEXEC on terminal file descriptors
       4. Close terminal FDs in child processes (done in bootstrap.py)
+    On Linux services fork from the SystemController, the default before
+    Python 3.14: a service's parent-death guard (``bootstrap.py``) exits a
+    child whose parent is not the controller, and under ``forkserver``, the
+    default from 3.14, every service's parent is the forkserver helper.
     Env override takes precedence for all platforms.
     """
     import multiprocessing
@@ -50,6 +54,9 @@ def _configure_multiprocessing_start_method(using_dashboard: bool) -> None:
     if platform.system() == "Darwin" and using_dashboard:
         with contextlib.suppress(RuntimeError):
             multiprocessing.set_start_method("spawn", force=True)
+    elif platform.system() == "Linux":
+        with contextlib.suppress(RuntimeError):
+            multiprocessing.set_start_method("fork", force=True)
 
 
 def _setup_ui_queues(

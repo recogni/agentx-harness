@@ -64,8 +64,10 @@ class TestMacOSTerminalFixes:
             "spawn", force=True
         )
 
-    def test_spawn_method_not_set_on_linux(
+    @pytest.mark.parametrize("using_dashboard", [True, False])
+    def test_fork_method_set_on_linux(
         self,
+        using_dashboard: bool,
         mock_platform_linux: Mock,
         mock_multiprocessing_set_start_method: Mock,
     ):
@@ -73,9 +75,11 @@ class TestMacOSTerminalFixes:
             _configure_multiprocessing_start_method,
         )
 
-        _configure_multiprocessing_start_method(using_dashboard=True)
+        _configure_multiprocessing_start_method(using_dashboard=using_dashboard)
 
-        mock_multiprocessing_set_start_method.assert_not_called()
+        mock_multiprocessing_set_start_method.assert_called_once_with(
+            "fork", force=True
+        )
 
     def test_spawn_method_not_set_for_simple_ui(
         self,

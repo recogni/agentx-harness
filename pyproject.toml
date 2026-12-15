@@ -19,10 +19,10 @@ license-files = ["LICENSE", "ATTRIBUTIONS.md"]
 authors = [
     { name = "NVIDIA Inc.", email = "sw-dl-dynamo@nvidia.com" },
 ]
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11"
 dependencies = [
   "aiofiles~=24.1.0",
-  "aiohttp~=3.13.3",
+  "aiohttp>=3.13.3,<4",
   "cyclopts>=4,<5",
   "fastapi>=0.115,<1",
   "ffmpeg-python~=0.2.0",
@@ -34,7 +34,7 @@ dependencies = [
   "datasets>=3.0; platform_system != 'Windows' or platform_machine != 'ARM64'",
   "huggingface-hub>=0.34.0,<2.0",
   "jinja2~=3.1.5", # NOTE: Versions prior to 3.1.5 have vuln exploits
-  "jmespath~=1.0.1",
+  "jmespath>=1.0.1,<2",
   "kaleido~=1.2.0",
   "matplotlib>=3.10.0",
   "msgspec>=0.19.0,<1.0.0",
@@ -42,14 +42,14 @@ dependencies = [
   "nvidia-ml-py", # Note: No version specified to be most compatible with CUDA version
   "optuna>=3.6",
   "orjson~=3.11.7",
-  "pandas~=2.3.3",
+  "pandas>=2.3.3,<4",
   "pillow~=12.3.0",
   "plotly~=6.4.0",
   "dash~=3.1.0",
   "dash-bootstrap-components~=2.0.0",
   "prometheus_client~=0.23.1",
   "protobuf>=4", # Loose on purpose: required by some HF tokenizers (e.g. T5/LLaMA SentencePiece converters); let it co-resolve with transformers/grpc/etc.
-  "psutil~=7.0.0",
+  "psutil>=7.0.0,<8",
   # pyarrow ships no Windows-on-ARM wheel (apache/arrow#47195) and source-builds
   # fail there, so it's excluded on win_arm64; the parquet exporter self-disables
   # when it's absent. Required on every platform that has wheels.
@@ -57,7 +57,7 @@ dependencies = [
   "pydantic>=2.10.0,<3.0.0",
   "pydantic-settings>=2.10.0,<3.0.0",
   "pyzmq~=26.4.0",
-  "rich~=14.1.0",
+  "rich>=14.1.0,<16",
   "ruamel.yaml~=0.18.12",
   "seaborn~=0.13.2",
   "scipy>=1.13.0",
